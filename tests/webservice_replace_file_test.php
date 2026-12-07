@@ -1051,6 +1051,11 @@ final class webservice_replace_file_test extends abstract_testcase {
             'name close to the file name' => ['low scored file v2', 'low_scored_file.pdf', 'tagged_file.pdf', null],
             'file without extension' => ['notes', 'notes', 'tagged notes.pdf', 'tagged notes.pdf'],
             'name with several dots' => ['report.v1', 'report.v1.pdf', 'report.v2.pdf', 'report.v2'],
+            'old name without underscores' => ['syllabus', 'syllabus.pdf', 'syllabus_tagged.pdf', 'syllabus tagged'],
+            'underscores at the edges' => ['notes', '_notes_.pdf', '_tagged_notes_.pdf', 'tagged notes'],
+            'trailing underscore' => ['report', 'report_.pdf', 'report_v2_.pdf', 'report v2'],
+            'image to another format' => ['campus map', 'campus_map.png', 'campus_map_v2.jpg', 'campus map v2'],
+            'slides' => ['week 1 slides', 'week_1_slides.ppt', 'week_1_slides_v2.pptx', 'week 1 slides v2'],
         ];
     }
 

@@ -217,11 +217,11 @@ class replace_file extends loggable_external_api {
     public static function default_name_for_replacement(string $name, string $oldfilename, string $newfilename): ?string {
         $forms = [
             fn(string $filename): string => $filename,
-            fn(string $filename): string => self::strip_extension($filename),
             fn(string $filename): string => str_replace('_', ' ', self::strip_extension($filename)),
+            fn(string $filename): string => self::strip_extension($filename),
         ];
         foreach ($forms as $form) {
-            if ($name === $form($oldfilename)) {
+            if (trim($name) === trim($form($oldfilename))) {
                 $newname = trim($form($newfilename));
                 return $newname === '' ? null : $newname;
             }
