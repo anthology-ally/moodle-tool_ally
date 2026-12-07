@@ -160,11 +160,83 @@ class replace_file extends loggable_external_api {
 
             // We have to do this so that it will regen module text with the new file path.
             rebuild_course_cache($context->get_course_context()->instanceid, true);
+
+            self::rename_default_named_resource($oldfilename, $file);
         }
 
         return [
             'success' => $replaced,
             'newid' => $file->get_pathnamehash(),
         ];
+    }
+
+    /**
+     * Renames a File resource whose name still comes from its old main file. Custom names are kept.
+     *
+     * @param string $oldfilename
+     * @param \stored_file $file
+     * @return bool True if renamed
+     */
+    private static function rename_default_named_resource(string $oldfilename, \stored_file $file): bool {
+        if ($file->get_component() !== 'mod_resource' || $file->get_filearea() !== 'content') {
+            return false;
+        }
+
+        $files = get_file_storage()->get_area_files(
+            $file->get_contextid(),
+            'mod_resource',
+            'content',
+            0,
+            'sortorder DESC, id ASC',
+            false
+        );
+        $mainfile = reset($files);
+        if (!$mainfile || $mainfile->get_pathnamehash() !== $file->get_pathnamehash()) {
+            return false;
+        }
+
+        $context = \context::instance_by_id($file->get_contextid());
+        $cm = get_coursemodule_from_id('resource', $context->instanceid, 0, false, MUST_EXIST);
+
+        $newname = self::default_name_for_replacement(trim($cm->name), $oldfilename, $file->get_filename());
+        if ($newname === null) {
+            return false;
+        }
+
+        return \core_courseformat\formatactions::cm($cm->course)->rename($cm->id, $newname);
+    }
+
+    /**
+     * New name in the same form as the old one (file name, no extension, or drag and drop name), or null if custom.
+     *
+     * @param string $name
+     * @param string $oldfilename
+     * @param string $newfilename
+     * @return string|null
+     */
+    public static function default_name_for_replacement(string $name, string $oldfilename, string $newfilename): ?string {
+        $forms = [
+            fn(string $filename): string => $filename,
+            fn(string $filename): string => self::strip_extension($filename),
+            fn(string $filename): string => str_replace('_', ' ', self::strip_extension($filename)),
+        ];
+        foreach ($forms as $form) {
+            if ($name === $form($oldfilename)) {
+                $newname = trim($form($newfilename));
+                return $newname === '' ? null : $newname;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Removes the extension like Moodle's drag and drop upload.
+     *
+     * @param string $filename
+     * @return string
+     */
+    private static function strip_extension(string $filename): string {
+        $pos = \core_text::strrpos($filename, '.');
+        return $pos ? \core_text::substr($filename, 0, $pos) : $filename;
     }
 }
