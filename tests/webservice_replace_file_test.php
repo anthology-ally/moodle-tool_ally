@@ -1017,4 +1017,108 @@ final class webservice_replace_file_test extends abstract_testcase {
         $this->assertStringContainsString(rawurlencode('name to increment (1).png'), $label->intro);
         $this->assertStringNotContainsString(rawurlencode($filetoreplacename), $label->intro);
     }
+
+    /**
+     * Default names follow the new file; custom names are kept.
+     *
+     * @dataProvider default_name_for_replacement_provider
+     * @covers \tool_ally\webservice\replace_file::default_name_for_replacement
+     * @param string $name
+     * @param string $oldfilename
+     * @param string $newfilename
+     * @param string|null $expected
+     */
+    public function test_default_name_for_replacement(
+        string $name,
+        string $oldfilename,
+        string $newfilename,
+        ?string $expected
+    ): void {
+        $this->assertSame($expected, replace_file::default_name_for_replacement($name, $oldfilename, $newfilename));
+    }
+
+    /**
+     * Data provider.
+     *
+     * @return array
+     */
+    public static function default_name_for_replacement_provider(): array {
+        return [
+            'file name' => ['low_scored_file.pdf', 'low_scored_file.pdf', 'tagged_file.pdf', 'tagged_file.pdf'],
+            'file name without extension' => ['low_scored_file', 'low_scored_file.pdf', 'tagged_file.pdf', 'tagged_file'],
+            'drag and drop name' => ['low scored file', 'low_scored_file.pdf', 'tagged_file.pdf', 'tagged file'],
+            'name chosen by the instructor' => ['Week 1 reading', 'low_scored_file.pdf', 'tagged_file.pdf', null],
+            'name close to the file name' => ['low scored file v2', 'low_scored_file.pdf', 'tagged_file.pdf', null],
+            'file without extension' => ['notes', 'notes', 'tagged notes.pdf', 'tagged notes.pdf'],
+            'name with several dots' => ['report.v1', 'report.v1.pdf', 'report.v2.pdf', 'report.v2'],
+        ];
+    }
+
+    /**
+     * Drag and drop name is renamed.
+     *
+     * @covers \tool_ally\webservice\replace_file::service
+     */
+    public function test_service_renames_default_named_resource(): void {
+        $resource = $this->getDataGenerator()->create_module('resource', [
+            'course' => $this->course->id,
+            'name' => 'low scored random pdf',
+            'defaultfilename' => 'low_scored_random_pdf.pdf',
+        ]);
+        $file = $this->get_resource_file($resource);
+        $draftfile = $this->create_draft_file('czech_republic_tagged.png');
+
+        $sink = $this->redirectEvents();
+        replace_file::service($file->get_pathnamehash(), $this->teacher->id, $draftfile['itemid']);
+        $events = array_filter($sink->get_events(), fn($e) => $e instanceof \core\event\course_module_updated);
+        $sink->close();
+
+        $cm = get_fast_modinfo($this->course->id)->get_cm($resource->cmid);
+        $this->assertSame('czech republic tagged', $cm->name);
+        $this->assertCount(1, $events);
+    }
+
+    /**
+     * Custom name is kept.
+     *
+     * @covers \tool_ally\webservice\replace_file::service
+     */
+    public function test_service_keeps_custom_resource_name(): void {
+        $resource = $this->getDataGenerator()->create_module('resource', [
+            'course' => $this->course->id,
+            'name' => 'low score file',
+            'defaultfilename' => 'low_scored_random_pdf.pdf',
+        ]);
+        $file = $this->get_resource_file($resource);
+        $draftfile = $this->create_draft_file('czech_republic_tagged.png');
+
+        replace_file::service($file->get_pathnamehash(), $this->teacher->id, $draftfile['itemid']);
+
+        $cm = get_fast_modinfo($this->course->id)->get_cm($resource->cmid);
+        $this->assertSame('low score file', $cm->name);
+        $this->assertSame('czech_republic_tagged.png', $this->get_resource_file($resource)->get_filename());
+    }
+
+    /**
+     * Name is kept when a non-main file is replaced.
+     *
+     * @covers \tool_ally\webservice\replace_file::service
+     */
+    public function test_service_keeps_name_when_not_main_file(): void {
+        $resource = $this->getDataGenerator()->create_module('resource', [
+            'course' => $this->course->id,
+            'name' => 'extra',
+            'defaultfilename' => 'main.pdf',
+        ]);
+        $mainfile = $this->get_resource_file($resource);
+        $mainfile->set_sortorder(1);
+        $context = \context_module::instance($resource->cmid);
+        $extrafile = $this->create_test_file($context->id, 'mod_resource', 'content', 0, 'extra.png');
+        $draftfile = $this->create_draft_file('replacement.png');
+
+        replace_file::service($extrafile->get_pathnamehash(), $this->teacher->id, $draftfile['itemid']);
+
+        $cm = get_fast_modinfo($this->course->id)->get_cm($resource->cmid);
+        $this->assertSame('extra', $cm->name);
+    }
 }
