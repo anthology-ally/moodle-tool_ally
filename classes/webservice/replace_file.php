@@ -29,6 +29,7 @@ use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 use tool_ally\local_file;
+use tool_ally\logging\logger;
 
 /**
  * Replace a file.
@@ -161,7 +162,14 @@ class replace_file extends loggable_external_api {
             // We have to do this so that it will regen module text with the new file path.
             rebuild_course_cache($context->get_course_context()->instanceid, true);
 
-            self::rename_default_named_resource($oldfilename, $file);
+            try {
+                self::rename_default_named_resource($oldfilename, $file);
+            } catch (\Exception $e) {
+                logger::get()->error('logger:renameresourcefailed', [
+                    '_explanation' => get_string('logger:renameresourcefailed_exp', 'tool_ally', $file->get_filename()),
+                    '_exception' => $e,
+                ]);
+            }
         }
 
         return [
@@ -216,12 +224,12 @@ class replace_file extends loggable_external_api {
      */
     public static function default_name_for_replacement(string $name, string $oldfilename, string $newfilename): ?string {
         $forms = [
+            fn(string $filename): string => str_replace('_', ' ', self::strip_extension($filename)),
             fn(string $filename): string => $filename,
             fn(string $filename): string => self::strip_extension($filename),
-            fn(string $filename): string => str_replace('_', ' ', self::strip_extension($filename)),
         ];
         foreach ($forms as $form) {
-            if ($name === $form($oldfilename)) {
+            if (trim($name) === trim($form($oldfilename))) {
                 $newname = trim($form($newfilename));
                 return $newname === '' ? null : $newname;
             }

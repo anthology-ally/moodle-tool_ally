@@ -1049,8 +1049,15 @@ final class webservice_replace_file_test extends abstract_testcase {
             'drag and drop name' => ['low scored file', 'low_scored_file.pdf', 'tagged_file.pdf', 'tagged file'],
             'name chosen by the instructor' => ['Week 1 reading', 'low_scored_file.pdf', 'tagged_file.pdf', null],
             'name close to the file name' => ['low scored file v2', 'low_scored_file.pdf', 'tagged_file.pdf', null],
-            'file without extension' => ['notes', 'notes', 'tagged notes.pdf', 'tagged notes.pdf'],
+            'file without extension' => ['notes', 'notes', 'tagged notes.pdf', 'tagged notes'],
+            'file without extension to underscores' => ['notes', 'notes', 'tagged_notes.pdf', 'tagged notes'],
+            'dropped without underscores' => ['reading', 'reading.pdf', 'tagged_reading.pdf', 'tagged reading'],
             'name with several dots' => ['report.v1', 'report.v1.pdf', 'report.v2.pdf', 'report.v2'],
+            'old name without underscores' => ['syllabus', 'syllabus.pdf', 'syllabus_tagged.pdf', 'syllabus tagged'],
+            'underscores at the edges' => ['notes', '_notes_.pdf', '_tagged_notes_.pdf', 'tagged notes'],
+            'trailing underscore' => ['report', 'report_.pdf', 'report_v2_.pdf', 'report v2'],
+            'image to another format' => ['campus map', 'campus_map.png', 'campus_map_v2.jpg', 'campus map v2'],
+            'slides' => ['week 1 slides', 'week_1_slides.ppt', 'week_1_slides_v2.pptx', 'week 1 slides v2'],
         ];
     }
 
@@ -1076,6 +1083,34 @@ final class webservice_replace_file_test extends abstract_testcase {
         $cm = get_fast_modinfo($this->course->id)->get_cm($resource->cmid);
         $this->assertSame('czech republic tagged', $cm->name);
         $this->assertCount(1, $events);
+    }
+
+    /**
+     * A failed rename is logged and the replacement still succeeds.
+     *
+     * @covers \tool_ally\webservice\replace_file::service
+     */
+    public function test_service_succeeds_when_rename_fails(): void {
+        global $DB;
+
+        set_config('logrange', \tool_ally\logging\constants::RANGE_ALL, 'tool_ally');
+        \tool_ally\logging\logger::get()->setlevelrange();
+        $resource = $this->getDataGenerator()->create_module('resource', [
+            'course' => $this->course->id,
+            'name' => 'low scored random pdf',
+            'defaultfilename' => 'low_scored_random_pdf.pdf',
+        ]);
+        $file = $this->get_resource_file($resource);
+        $draftfile = $this->create_draft_file('czech_republic_tagged.png');
+        $this->redirectHook(\core_courseformat\hook\after_cm_name_edited::class, function() {
+            throw new \moodle_exception('error');
+        });
+
+        $return = replace_file::service($file->get_pathnamehash(), $this->teacher->id, $draftfile['itemid']);
+
+        $this->assertTrue($return['success']);
+        $this->assertSame('czech_republic_tagged.png', get_file_storage()->get_file_by_hash($return['newid'])->get_filename());
+        $this->assertTrue($DB->record_exists('tool_ally_log', ['code' => 'logger:renameresourcefailed']));
     }
 
     /**
