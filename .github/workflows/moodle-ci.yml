@@ -25,7 +25,7 @@ concurrency:
 env:
   DEFAULT_PHP_VERSION: "8.3"
   # Moodle core for master. A MOODLE_<line>_STABLE branch tests on its own line.
-  DEFAULT_MOODLE_BRANCH: "MOODLE_502_STABLE"
+  DEFAULT_MOODLE_BRANCH: "MOODLE_503_STABLE"
 
 jobs:
   test:
@@ -33,7 +33,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_USER: "postgres"
           POSTGRES_HOST_AUTH_METHOD: "trust"
@@ -41,7 +41,7 @@ jobs:
           - 5432:5432
         options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 3
       mariadb:
-        image: mariadb:10
+        image: mariadb:11.4
         env:
           MYSQL_USER: "root"
           MYSQL_ALLOW_EMPTY_PASSWORD: "true"
