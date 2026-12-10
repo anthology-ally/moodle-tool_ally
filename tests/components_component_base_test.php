@@ -127,4 +127,59 @@ final class components_component_base_test extends \advanced_testcase {
             'Admin should be approved author type'
         );
     }
+
+    /**
+     * Call the protected map_content_items_to_cmids method on the component.
+     *
+     * @param mixed $table
+     * @param array $contentitems
+     * @return array
+     */
+    private function call_map_content_items_to_cmids($table, array $contentitems): array {
+        $method = new \ReflectionMethod($this->component, 'map_content_items_to_cmids');
+        return $method->invoke($this->component, $table, $contentitems);
+    }
+
+    /**
+     * Test map content items to cmids maps a module instance to its course module.
+     *
+     * @covers \tool_ally\componentsupport\component_base::map_content_items_to_cmids
+     */
+    public function test_map_content_items_to_cmids(): void {
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $this->course->id]);
+
+        $mappings = $this->call_map_content_items_to_cmids('page', [['id' => $page->id]]);
+
+        $this->assertEquals([$page->id => $page->cmid], $mappings);
+    }
+
+    /**
+     * Invalid table names for map_content_items_to_cmids.
+     *
+     * @return array
+     */
+    public static function invalid_table_name_provider(): array {
+        return [
+            'Trailing newline' => ["page\n"],
+            'Leading newline' => ["\npage"],
+            'Uppercase' => ['Page'],
+            'Leading digit' => ['1page'],
+            'Empty string' => [''],
+            'Closing brace' => ['page} x JOIN {user'],
+            'Space' => ['page x'],
+            'Not a string' => [123],
+        ];
+    }
+
+    /**
+     * Test map content items to cmids rejects invalid table names before building SQL.
+     *
+     * @dataProvider invalid_table_name_provider
+     * @covers \tool_ally\componentsupport\component_base::map_content_items_to_cmids
+     * @param mixed $table
+     */
+    public function test_map_content_items_to_cmids_invalid_table($table): void {
+        $this->expectException(\coding_exception::class);
+        $this->call_map_content_items_to_cmids($table, [['id' => 1]]);
+    }
 }
