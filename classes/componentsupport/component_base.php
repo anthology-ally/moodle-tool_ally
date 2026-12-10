@@ -201,12 +201,18 @@ abstract class component_base {
      *
      * The resulting array is keyed on the content item ID, with the value being the course module id.
      *
-     * @param string $table
+     * @param string $table Module table name (must be a valid Moodle table name).
      * @param array $contentitems
      * @return array
+     * @throws \coding_exception If $table is not a valid table name.
      */
     protected function map_content_items_to_cmids($table, $contentitems) {
         global $DB;
+        // The table name is interpolated into the SQL below and cannot be a bound parameter,
+        // so only allow characters that are valid in a Moodle (XMLDB) table name.
+        if (!is_string($table) || !preg_match('/^[a-z][a-z0-9_]*$/', $table)) {
+            throw new \coding_exception('Invalid table name passed to map_content_items_to_cmids');
+        }
         $colitems = array_column($contentitems, 'id');
         if (empty($colitems)) {
             return [];
