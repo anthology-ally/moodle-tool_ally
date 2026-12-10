@@ -201,25 +201,20 @@ abstract class component_base {
      *
      * The resulting array is keyed on the content item ID, with the value being the course module id.
      *
-     * @param string $table Module main table name, which is the module name (e.g. 'page').
+     * @param string $modulename Module name, e.g. 'page'.
      * @param array $contentitems
      * @return array
-     * @throws \coding_exception If $table is not a valid module name.
      */
-    protected function map_content_items_to_cmids($table, $contentitems) {
+    protected function map_content_items_to_cmids($modulename, $contentitems) {
         global $DB;
-        // A module's main table is named after the module, so reject anything that can't be one.
-        if (!is_string($table) || !preg_match('/\A[a-z][a-z0-9_]*\z/', $table)) {
-            throw new \coding_exception('Invalid table name passed to map_content_items_to_cmids');
-        }
-        $colitems = array_column($contentitems, 'id');
+        $colitems = array_unique(array_column($contentitems, 'id'));
         if (empty($colitems)) {
             return [];
         }
         // The content item ids are module instance ids, so course_modules.instance maps them without
-        // joining the module table. Every value is a bound parameter: nothing is interpolated into the SQL.
+        // joining the module table.
         [$insql, $params] = $DB->get_in_or_equal($colitems, SQL_PARAMS_NAMED);
-        $params['modulename'] = $table;
+        $params['modulename'] = $modulename;
         $sql = "SELECT cm.instance, cm.id AS cmid
                   FROM {course_modules} cm
                   JOIN {modules} m ON m.id = cm.module
