@@ -210,7 +210,7 @@ abstract class component_base {
         global $DB;
         // The table name is interpolated into the SQL below and cannot be a bound parameter,
         // so only allow characters that are valid in a Moodle (XMLDB) table name.
-        if (!is_string($table) || !preg_match('/^[a-z][a-z0-9_]*$/', $table)) {
+        if (!is_string($table) || !preg_match('/\A[a-z][a-z0-9_]*\z/', $table)) {
             throw new \coding_exception('Invalid table name passed to map_content_items_to_cmids');
         }
         $colitems = array_column($contentitems, 'id');
