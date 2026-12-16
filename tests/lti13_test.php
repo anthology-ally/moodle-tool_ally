@@ -113,6 +113,13 @@ final class lti13_test extends \advanced_testcase {
         $this->assertSame($site, lti13::find_type($this->pluginconfig, 'config'));
     }
 
+    public function test_find_type_prefers_the_newest_active_tool(): void {
+        // Registering an app again replaces Ally's stored client id for it, so only the newest tool still works.
+        $this->register('config');
+        $newest = $this->register('config');
+        $this->assertSame($newest, lti13::find_type($this->pluginconfig, 'config'));
+    }
+
     public function test_app_for_type(): void {
         foreach (lti13::APPS as $app) {
             $config = (object) ['lti_toolurl' => "https://{$app}.ally.example/api/v2/auth/lti/1.3/target"];
