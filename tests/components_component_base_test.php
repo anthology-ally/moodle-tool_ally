@@ -127,4 +127,64 @@ final class components_component_base_test extends \advanced_testcase {
             'Admin should be approved author type'
         );
     }
+
+    /**
+     * Call a protected method on a component.
+     *
+     * @param object $component
+     * @param string $method
+     * @param mixed ...$args
+     * @return mixed
+     */
+    private function call_protected(object $component, string $method, ...$args) {
+        return (new \ReflectionMethod($component, $method))->invoke($component, ...$args);
+    }
+
+    /**
+     * Test map content items to cmids maps page content items to the page's course module only.
+     *
+     * @covers \tool_ally\componentsupport\component_base::map_content_items_to_cmids
+     */
+    public function test_map_content_items_to_cmids(): void {
+        global $DB;
+
+        $page = $this->getDataGenerator()->create_module('page', [
+            'course' => $this->course->id,
+            'intro' => '<p>Intro</p>',
+            'introformat' => FORMAT_HTML,
+            'content' => '<p>Content</p>',
+            'contentformat' => FORMAT_HTML,
+        ]);
+
+        // A label course module with the same instance id as the page. Only the module name tells them apart.
+        $DB->insert_record('course_modules', [
+            'course' => $this->course->id,
+            'module' => $DB->get_field('modules', 'id', ['name' => 'label']),
+            'instance' => $page->id,
+            'section' => 0,
+            'added' => time(),
+        ]);
+
+        // Build the content items the same way page_component::get_annotation_maps() does,
+        // so the page id appears twice: once for the intro and once for the content.
+        $pagecomponent = local_content::component_instance('page');
+        $introcis = $this->call_protected($pagecomponent, 'get_intro_html_content_items', $this->course->id);
+        $contentcis = $this->call_protected(
+            $pagecomponent,
+            'get_selected_html_content_items',
+            $this->course->id,
+            'content'
+        );
+        $this->assertCount(1, $introcis);
+        $this->assertCount(1, $contentcis);
+
+        $mappings = $this->call_protected(
+            $pagecomponent,
+            'map_content_items_to_cmids',
+            'page',
+            array_merge($introcis, $contentcis)
+        );
+
+        $this->assertEquals([$page->id => $page->cmid], $mappings);
+    }
 }

@@ -201,23 +201,25 @@ abstract class component_base {
      *
      * The resulting array is keyed on the content item ID, with the value being the course module id.
      *
-     * @param string $table
+     * @param string $modulename Module name, e.g. 'page'.
      * @param array $contentitems
      * @return array
      */
-    protected function map_content_items_to_cmids($table, $contentitems) {
+    protected function map_content_items_to_cmids($modulename, $contentitems) {
         global $DB;
-        $colitems = array_column($contentitems, 'id');
+        $colitems = array_unique(array_column($contentitems, 'id'));
         if (empty($colitems)) {
             return [];
         }
-        [$insql, $params] = $DB->get_in_or_equal(array_column($contentitems, 'id'), SQL_PARAMS_NAMED);
-        $params['modulename'] = $table;
-        $sql = "SELECT instance.id, cm.id AS cmid
-                FROM {{$table}} instance
-                JOIN {course_modules} cm ON cm.instance = instance.id
-                JOIN {modules} m ON m.id = cm.module AND m.name = :modulename
-                WHERE instance.id $insql";
+        // The content item ids are module instance ids, so course_modules.instance maps them without
+        // joining the module table.
+        [$insql, $params] = $DB->get_in_or_equal($colitems, SQL_PARAMS_NAMED);
+        $params['modulename'] = $modulename;
+        $sql = "SELECT cm.instance, cm.id AS cmid
+                  FROM {course_modules} cm
+                  JOIN {modules} m ON m.id = cm.module
+                 WHERE m.name = :modulename
+                   AND cm.instance $insql";
         return $DB->get_records_sql_menu($sql, $params);
     }
 
